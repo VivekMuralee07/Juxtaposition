@@ -74,6 +74,29 @@ class OverpassTest {
         assertTrue(none.places.isEmpty())
     }
 
+    @Test fun anXmlErrorPageFailsThatMirrorAndTheNextOneIsUsed() = runBlocking {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><osm version="0.6"><remark> runtime error: Query timed out in "query" at line 1 after 26 seconds. </remark></osm>"""
+        val r = OverpassClient.nearby(12.9716, 77.5946, 1000, mirrors = listOf("https://a.test/x", "https://b.test/x"), hedgeMs = 5) { url, _, _ ->
+            if (url.contains("a.test")) xml else sample
+        }
+        assertEquals(3, r.places.size)
+        assertEquals("b.test", r.via)
+    }
+
+    @Test fun ifEveryMirrorSendsAnErrorPageTheMessageIsReadableNotAParserError() = runBlocking {
+        val html = "<html><body><p><strong style=\"color:#FF0000\">Error</strong>: Dispatcher_Client::request_read_and_idle::rate_limited. Please check /api/status for the quota.</p></body></html>"
+        val e = try {
+            OverpassClient.nearby(12.9716, 77.5946, 1000, mirrors = listOf("https://a.test/x", "https://b.test/x"), hedgeMs = 5) { url, _, _ ->
+                if (url.contains("a.test")) "<?xml version=\"1.0\"?><osm/>" else html
+            }
+            null
+        } catch (e: ApiException) { e }
+        assertNotNull(e)
+        assertFalse(e!!.message!!.contains("JSONObject"))
+        assertTrue(e.message!!.contains("a.test: busy (sent a web page, not data)"))
+        assertTrue(e.message!!.contains("b.test: Dispatcher_Client::request_read_and_idle::rate_limited"))
+    }
+
     @Test fun allMirrorsFailingNamesEachOne() = runBlocking {
         val e = try {
             OverpassClient.nearby(1.0, 1.0, 500, mirrors = listOf("https://a.test/x", "https://b.test/x"), hedgeMs = 5) { url, _, _ ->

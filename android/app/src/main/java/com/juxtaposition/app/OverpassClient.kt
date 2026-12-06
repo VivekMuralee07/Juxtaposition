@@ -47,16 +47,34 @@ object OverpassClient {
     ): NearbyResult {
         val query = buildQuery(lat, lng, radiusM)
         val (winner, body) = firstSuccess(mirrors, hedgeMs) { url ->
-            val text = post(url, query, timeoutMs)
-            val remark = runCatching { JSONObject(text).optString("remark") }.getOrDefault("")
-            val empty = runCatching { JSONObject(text).optJSONArray("elements")?.length() ?: 0 }.getOrDefault(0) == 0
-            // Overpass reports overload as HTTP 200 + empty list + a remark: that is a failure, not "no places".
-            if (empty && Regex("(?i)error|timed out|out of memory|too busy").containsMatchIn(remark)) {
-                throw java.io.IOException(remark.removePrefix("runtime error: ").take(60))
-            }
-            text
+            checkBody(post(url, query, timeoutMs)) // a bad answer fails THIS mirror, so the others still get their turn
         }
         return parse(body, lat, lng, radiusM).copy(via = URL(winner).host)
+    }
+
+    /**
+     * Accepts a mirror's answer only if it is real JSON data. A busy mirror may answer HTTP 200 with an XML or HTML error page,
+     * or with an empty list plus a "remark"; both are failures of that mirror, never "no places" and never a crash later on.
+     */
+    internal fun checkBody(text: String): String {
+        val trimmed = text.trimStart()
+        val json = if (trimmed.startsWith("{")) runCatching { JSONObject(trimmed) }.getOrNull() else null
+        if (json == null) throw java.io.IOException(describeBadBody(trimmed))
+        val remark = json.optString("remark")
+        val empty = (json.optJSONArray("elements")?.length() ?: 0) == 0
+        if (empty && Regex("(?i)error|timed out|out of memory|too busy").containsMatchIn(remark)) {
+            throw java.io.IOException(remark.removePrefix("runtime error: ").take(60))
+        }
+        if (!json.has("elements")) throw java.io.IOException("unexpected reply")
+        return text
+    }
+
+    /** A short reason for an XML/HTML/plain-text reply: the server's own message when it gives one. */
+    internal fun describeBadBody(body: String): String {
+        val message = Regex("(?is)<remark>\\s*(.*?)\\s*</remark>").find(body)?.groupValues?.get(1)
+            ?: Regex("(?is)<strong[^>]*>\\s*Error\\s*</strong>\\s*:?\\s*(.*?)</p>").find(body)?.groupValues?.get(1)
+        val clean = message?.replace(Regex("<[^>]*>"), "")?.removePrefix("runtime error: ")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        return if (clean.isNotEmpty()) clean.take(60) else "busy (sent a web page, not data)"
     }
 
     /** Mirror i starts after i * hedgeMs. The first success wins and cancels the rest; if all fail, the error names each. */
