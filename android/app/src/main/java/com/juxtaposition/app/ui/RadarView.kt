@@ -41,10 +41,13 @@ import com.juxtaposition.app.RadarZoom
 import com.juxtaposition.app.RingScale
 
 // The radar is an "instrument panel": always dark so pins glow, whatever the app theme.
-private val PanelTop = Color(0xFF1C2633)
-private val PanelBottom = Color(0xFF0E141C)
-private val Ring = Color(0xFF33445A)
-private val RingLabel = Color(0xFF8394AA)
+// Panel tones come from the app's dark theme (Theme.kt), so the radar matches the rest of the app.
+internal val PanelTop = Color(0xFF2B241F)
+internal val PanelBottom = Color(0xFF15110E)
+private val Ring = Color(0xFF5A4D43)
+internal val RingLabel = Color(0xFFBBAB9E)
+internal val PanelText = Color(0xFFF1E7DF)
+internal val PanelChip = Color(0xFF362E28)
 private val YouBlue = Color(0xFF4DA3FF)
 private val Accent = Color(0xFFFF8A4C)
 private val NorthRed = Color(0xFFFF6B6B)
@@ -202,7 +205,7 @@ fun RadarView(
 /** Draws a name pill above (or, if that collides, below) the point; skips it if neither fits and it isn't the selected one. */
 private fun DrawScope.pill(measurer: TextMeasurer, text: String, anchor: Offset, canvasW: Float, canvasH: Float, placed: MutableList<Rect>, bright: Boolean) {
     val shown = if (text.length > 22) text.take(21) + "…" else text
-    val layout = measurer.measure(shown, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (bright) Color(0xFF111827) else Color(0xFFE6EDF6)))
+    val layout = measurer.measure(shown, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (bright) Color(0xFF111827) else PanelText))
     val padX = 10f
     val padY = 5f
     val wBox = layout.size.width + padX * 2
@@ -218,6 +221,6 @@ private fun DrawScope.pill(measurer: TextMeasurer, text: String, anchor: Offset,
         else -> return
     }
     placed += spot
-    drawRoundRect(if (bright) Color.White else Color(0xFF263447).copy(alpha = 0.92f), spot.topLeft, spot.size, CornerRadius(hBox / 2))
+    drawRoundRect(if (bright) Color.White else PanelChip.copy(alpha = 0.92f), spot.topLeft, spot.size, CornerRadius(hBox / 2))
     drawText(layout, topLeft = Offset(spot.left + padX, spot.top + padY))
 }

@@ -64,6 +64,15 @@ import com.juxtaposition.app.ViewMode
 import com.juxtaposition.app.hoursStatus
 
 private val RADII = listOf(500 to "500 m", 1000 to "1 km")
+private const val DEFAULT_RADIUS_M = 1000
+
+@Composable
+private fun SheetLabel(text: String) {
+    Text(
+        text, Modifier.padding(top = 16.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 private val TYPES = listOf<Pair<String?, String>>(null to "All", "restaurant" to "🍽️  Restaurants", "fast_food" to "🍔  Fast food", "cafe" to "☕  Cafes")
 
 /** Everything the filter rows show. */
@@ -136,14 +145,42 @@ fun NearbyContent(
             }
         }
         Spacer(Modifier.height(10.dp))
+        // The two filters people use most stay in view; distance, veg and type live in a sheet,
+        // and the Filters chip shows how many of those are changed from the default.
+        var showFilters by remember { mutableStateOf(false) }
+        val moreOn = listOf(filters.radiusM != DEFAULT_RADIUS_M, filters.vegOnly, filters.typeFilter != null).count { it }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("🟢  Open now", filters.openNow) { actions.onOpenNow(!filters.openNow) }
             Chip("⭐  Saved${if (filters.savedCount > 0) " ${filters.savedCount}" else ""}", filters.savedOnly) { actions.onSaved(!filters.savedOnly) }
-            Box(Modifier.align(Alignment.CenterVertically).width(1.dp).height(20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            RADII.forEach { (m, label) -> Chip(label, filters.radiusM == m) { actions.onRadius(m) } }
-            Box(Modifier.align(Alignment.CenterVertically).width(1.dp).height(20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Chip("🌱  Veg", filters.vegOnly) { actions.onVegOnly(!filters.vegOnly) }
-            TYPES.forEach { (t, label) -> Chip(label, filters.typeFilter == t) { actions.onType(t) } }
+            Chip(if (moreOn > 0) "🎛️  Filters · $moreOn" else "🎛️  Filters", moreOn > 0) { showFilters = true }
+        }
+        if (showFilters) {
+            ModalBottomSheet(onDismissRequest = { showFilters = false }) {
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+                    Text("Filters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    SheetLabel("How far")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RADII.forEach { (m, label) -> Chip(label, filters.radiusM == m) { actions.onRadius(m) } }
+                    }
+                    SheetLabel("Food")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("🌱  Veg only", filters.vegOnly) { actions.onVegOnly(!filters.vegOnly) }
+                    }
+                    SheetLabel("Kind of place")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TYPES.forEach { (t, label) -> Chip(label, filters.typeFilter == t) { actions.onType(t) } }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { actions.onRadius(DEFAULT_RADIUS_M); if (filters.vegOnly) actions.onVegOnly(false); actions.onType(null) },
+                            enabled = moreOn > 0,
+                        ) { Text("Reset") }
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = { showFilters = false }) { Text("Show places") }
+                    }
+                }
+            }
         }
         // "What are you craving?": the cuisines actually nearby, most common first
         if (filters.cuisineChips.isNotEmpty() && !filters.savedOnly) {
@@ -292,26 +329,26 @@ private fun RadarCard(
                         headingUp -> "Heading up • top = the way you face"
                         else -> "North up"
                     },
-                    color = Color(0xFFB7C4D6), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                    color = PanelText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
                 )
                 if (headingUp && compass.lowAccuracy) {
                     Text("Compass needs calibrating: wave the phone in a figure 8", color = Color(0xFFFFC27A), style = MaterialTheme.typography.labelSmall)
                 }
-                Text("Tap a dot • pinch or double-tap to zoom • faded = closed", color = Color(0xFF8394AA), style = MaterialTheme.typography.labelSmall)
+                Text("Tap a dot • pinch or double-tap to zoom • faded = closed", color = RingLabel, style = MaterialTheme.typography.labelSmall)
             }
             if (zoom > 1.05f) {
                 Surface(
-                    onClick = { zoom = RadarZoom.MIN }, shape = RoundedCornerShape(50), color = Color(0xFF2B394A),
+                    onClick = { zoom = RadarZoom.MIN }, shape = RoundedCornerShape(50), color = PanelChip,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
                 ) {
-                    Text("%.1f× • reset".format(zoom), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color(0xFFB7C4D6), style = MaterialTheme.typography.labelMedium)
+                    Text("%.1f× • reset".format(zoom), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = PanelText, style = MaterialTheme.typography.labelMedium)
                 }
             }
             onPick?.let { PickButton(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), it) }
             if (compass.available && !compass.explore) {
                 FilledTonalIconButton(
                     onClick = onToggleHeading, Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF2B394A), contentColor = if (headingUp) Color(0xFFFF8A4C) else Color(0xFFB7C4D6)),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = PanelChip, contentColor = if (headingUp) Color(0xFFFF8A4C) else PanelText),
                 ) {
                     Icon(if (headingUp) Icons.Default.Navigation else Icons.Default.Explore, if (headingUp) "Switch to north up" else "Switch to heading up")
                 }

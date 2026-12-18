@@ -11,7 +11,8 @@ import com.juxtaposition.app.ApkInstaller
 import com.juxtaposition.app.UpdateInfo
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.clickable
@@ -139,8 +140,8 @@ internal fun Header(
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FilledTonalIconButton(onClick = onSearch) { Icon(if (searchActive) Icons.Default.Close else Icons.Default.Search, if (searchActive) "Close search" else "Search") }
-            FilledTonalIconButton(onClick = onExplore) { Icon(Icons.Default.Place, "Look up another area") }
-            FilledTonalIconButton(onClick = onRefresh) { Icon(Icons.Default.MyLocation, "Refresh my location") }
+            FilledTonalIconButton(onClick = onExplore) { Icon(Icons.Default.TravelExplore, "Look up another area") }
+            FilledTonalIconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh places near me") }
             FilledTonalIconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings") }
         }
         Box(Modifier.fillMaxWidth().height(3.dp)) { if (loading) LinearProgressIndicator(Modifier.fillMaxWidth()) }
